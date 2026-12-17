@@ -1,0 +1,12 @@
+{
+  "hosting": {
+    "site": "aynivra-demo",
+    "public": ".",
+    "ignore": [
+      "firebase.json",
+      "**/.*",
+      "**/node_modules/**",
+      "**/README.md"
+    ]
+  }
+}
