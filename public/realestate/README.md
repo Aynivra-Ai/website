@@ -78,23 +78,33 @@ This is the same body as `demo_setup`, plus three fields:
 | Field | Values |
 |---|---|
 | `event` | `demo_trigger` |
-| `use_case` | `followup_call` · `emi_reminder` · `web_enquiry` |
+| `use_case` | `followup_call` · `emi_reminder` |
 | `triggered_at` | ISO time |
 
 **n8n should:**
 - `followup_call`: start the outbound follow-up call to `mobile`.
 - `emi_reminder`: start the outbound EMI reminder call to `mobile`.
-- `web_enquiry`: only log it. The browser starts this call itself (section 3).
 - For both outbound calls, pass `project_name`, `developer_group`, `configurations`, `starting_price`, `amenities`, `locality` and `name` to the agent as call variables.
 - Log every trigger against the lead in the CRM and in the sheet, so we can see which journeys each prospect tried.
 
-## 3. "Enquire now" browser call (builder)
+"Enquire now" has no button, so it sends no `demo_trigger`. The visitor calls in instead (section 3).
 
-- Define `window.AynivraStartWebCall` before the page script runs, or replace the `null` in the settings block.
-- It receives the full payload, so pass the project fields to the assistant as variables.
-- It must return a Promise that resolves once the call has connected.
-- Until it is wired, the button says browser calls aren't on yet and points the visitor to "Call me now".
-- Test on mobile Chrome and Safari. The browser asks for microphone permission, and Safari is stricter about it.
+## 3. "Enquire now" inbound call (builder)
+
+The card tells the visitor: **Initiate an enquiry by calling +912269986504**. On a phone, the number is a `tel:` link.
+
+The page sends nothing when they call. The agent has to find their project from the caller's number:
+
+1. **Voice platform:** attach the enquiry agent to the inbound number `+912269986504`. Point the platform's call-start (inbound) webhook at a second n8n webhook, for example `/webhook/realestate-inbound`.
+2. **n8n, on call start:**
+   - take the caller's number from the platform's request, normalised to `+91XXXXXXXXXX` (the same format as `mobile`);
+   - look up the most recent `demo_setup` lead with that `mobile`;
+   - if found, return `project_name`, `developer_group`, `configurations`, `starting_price`, `amenities`, `locality` and `name` as call variables, so the agent answers as that project's enquiry line;
+   - if not found (another phone, or hidden caller ID), return a fallback: the agent asks the caller which project they set up, or runs a generic demo project.
+   - Reply fast. Most platforms only wait a few seconds before they answer the call without variables.
+3. **n8n, on call end:** log the call against the lead in the CRM and in the sheet with `use_case` = `inbound_enquiry`, so it shows up next to the other journeys.
+
+Only Hindi at launch, same as the outbound calls.
 
 ## 4. Call recordings on the buyer journey
 
@@ -105,6 +115,8 @@ This is the same body as `demo_setup`, plus three fields:
 
 - [ ] `WEBHOOK_URL` is set, and a test lead reaches both the CRM and the dashboard sheet.
 - [ ] The follow-up and EMI calls ring a test phone within about a minute, speaking Hindi and using the project details.
-- [ ] The web call works on Android Chrome and iPhone Safari.
+- [ ] Calling +912269986504 from the mobile used in a test lead reaches the agent, which talks about that lead's project.
+- [ ] Calling from a number with no lead gets the fallback, not dead air.
+- [ ] The inbound call is logged against the lead as `inbound_enquiry`.
 - [ ] The site footer has replaced the placeholder.
 - [ ] The QR code points to `https://aynivra.ai/realestate/?src=qr`.
